@@ -1,0 +1,74 @@
+name: Deploy (Azure Container Apps)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Tag de la imagen en Docker Hub"
+        default: latest
+        required: true
+
+# Evita que despliegue y destrucción se ejecuten a la vez
+concurrency: azure-container-app
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.url.outputs.url }}
+    steps:
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Configurar secreto de autenticación
+        env:
+          AUTH_PASSWORD: ${{ secrets.AUTH_PASSWORD }}
+        run: |
+          az containerapp secret set \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --secrets "auth-password=$AUTH_PASSWORD"
+      - name: Actualizar Container App
+        # El sufijo fuerza una revisión nueva, también tras haber desactivado las anteriores
+        run: |
+          az containerapp update \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --image "${{ secrets.DOCKERHUB_USERNAME }}/tasks-api:${{ inputs.image_tag }}" \
+            --revision-suffix "r${{ github.run_number }}-${{ github.run_attempt }}" \
+            --set-env-vars \
+              AUTH_USER="${{ vars.AUTH_USER || 'admin' }}" \
+              AUTH_PASSWORD=secretref:auth-password \
+              CORS_ORIGINS="${{ vars.CORS_ORIGINS || '*' }}"
+      - name: Obtener URL
+        id: url
+        run: |
+          FQDN=$(az containerapp show --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          if [ -z "$FQDN" ]; then
+            echo "::error::La Container App no tiene ingress externo"
+            exit 1
+          fi
+          echo "url=https://$FQDN" >> "$GITHUB_OUTPUT"
+      - name: Comprobar salud
+        env:
+          URL: ${{ steps.url.outputs.url }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS "$URL/health" && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Mostrar URL de la aplicación
+        env:
+          URL: ${{ steps.url.outputs.url }}
+        run: |
+          echo "Aplicación desplegada en: $URL"
+          {
+            echo "## Aplicación desplegada"
+            echo "- URL: $URL"
+            echo "- Documentación: $URL/docs"
+            echo "- Salud: $URL/health"
+          } >> "$GITHUB_STEP_SUMMARY"

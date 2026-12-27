@@ -1,0 +1,50 @@
+name: Destroy (Azure Container Apps)
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "desactivar: para la app (reversible). eliminar: borra la Container App (irreversible)"
+        type: choice
+        options: [desactivar, eliminar]
+        default: desactivar
+        required: true
+      confirmacion:
+        description: "Escribe el nombre de la Container App para confirmar"
+        required: true
+
+concurrency: azure-container-app
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+    env:
+      APP: ${{ vars.AZURE_CONTAINER_APP }}
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - name: Validar confirmación
+        env:
+          CONFIRMACION: ${{ inputs.confirmacion }}
+        run: |
+          if [ -z "$APP" ] || [ "$CONFIRMACION" != "$APP" ]; then
+            echo "::error::La confirmación no coincide con el nombre de la Container App"
+            exit 1
+          fi
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Desactivar revisiones
+        if: inputs.accion == 'desactivar'
+        run: |
+          REVISIONES=$(az containerapp revision list --name "$APP" --resource-group "$RG" \
+            --query "[?properties.active].name" -o tsv)
+          for rev in $REVISIONES; do
+            az containerapp revision deactivate --name "$APP" --resource-group "$RG" --revision "$rev"
+          done
+      - name: Eliminar Container App
+        if: inputs.accion == 'eliminar'
+        run: az containerapp delete --name "$APP" --resource-group "$RG" --yes
+      - name: Resumen
+        env:
+          ACCION: ${{ inputs.accion }}
+        run: echo "Acción '$ACCION' completada sobre $APP" >> "$GITHUB_STEP_SUMMARY"
