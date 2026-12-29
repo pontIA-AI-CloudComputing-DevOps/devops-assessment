@@ -7,7 +7,7 @@ Proyecto de evaluación del módulo de DevOps del Máster en Inteligencia Artifi
 | Nombre | Usuario de GitHub |
 |---|---|
 | Francisco Javier Pardo | `eidea` |
-| Pau Vilardel | `Pauetisdev` |
+| Pau Vilardell | `Pauetisdev` |
 | Juan Elías Risueño Martínez | `juaneliasdev` |
 
 
@@ -58,7 +58,7 @@ devops-assessment/
 
 | Archivo | Contenido |
 |---|---|
-| [app/config.py](app/config.py) | Configuración leída de variables de entorno y de `.env`: `APP_VERSION`, `AUTH_USER`, `AUTH_PASSWORD`, `DB_URL` y `CORS_ORIGINS`. |
+| [app/config.py](app/config.py) | Configuración leída de variables de entorno y de `.env`: `APP_VERSION`, `AUTH_USER`, `AUTH_PASSWORD`, `DB_URL`, `CORS_ORIGINS` y `LOG_LEVEL`. |
 | [app/database.py](app/database.py) | Conexión a la base de datos y sesiones. |
 | [app/models.py](app/models.py) | Modelo de la tabla `task`. |
 | [app/schemas.py](app/schemas.py) | Modelos Pydantic de entrada y salida. |
@@ -96,6 +96,7 @@ devops-assessment/
 | `GET` | `/health` | Estado del servicio, para comprobaciones de salud. | `200` | — |
 | `GET` | `/tasks` | Lista todas las tareas. | `200` | `401` |
 | `POST` | `/tasks` | Crea una tarea. | `201` | `401`, `422` |
+| `GET` | `/tasks/stats` | Devuelve el total de tareas, completadas y pendientes. | `200` | `401` |
 | `GET` | `/tasks/{task_id}` | Obtiene una tarea por su ID. | `200` | `401`, `404`, `422` |
 | `PUT` | `/tasks/{task_id}` | Actualiza todos los campos de una tarea, incluido `done`. | `200` | `401`, `404`, `422` |
 | `DELETE` | `/tasks/{task_id}` | Elimina una tarea. La respuesta no tiene cuerpo. | `204` | `401`, `404`, `422` |
@@ -136,6 +137,23 @@ curl -X PUT -u admin:12345678 -H "Content-Type: application/json" \
 ```
 
 La respuesta (`200`) es la tarea con `"done": true`.
+
+
+Consultar estadísticas (`GET /tasks/stats`):
+
+```bash
+curl -u admin:12345678 http://localhost:8000/tasks/stats
+```
+
+Respuesta (`200`):
+
+```json
+{
+  "total": 1,
+  "completed": 1,
+  "pending": 0
+}
+```
 
 Respuestas de error:
 
