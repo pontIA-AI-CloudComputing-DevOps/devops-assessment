@@ -4,6 +4,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -27,3 +31,5 @@ jobs:
           context: .
           push: false
           tags: tasks-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
