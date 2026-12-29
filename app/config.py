@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     auth_password: str = "12345678"
     db_url: str = "sqlite:///./tasks.db"
     cors_origins: str = "*"
+    log_level: str = "INFO"
 
 
 settings = Settings()
