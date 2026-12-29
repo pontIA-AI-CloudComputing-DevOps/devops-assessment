@@ -5,8 +5,8 @@ Exposes the task CRUD under `/tasks`, protected by HTTP Basic
 authentication, plus the public `/` and `/health` endpoints.
 """
 
-import secrets
 import logging
+import secrets
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -23,7 +23,7 @@ from app.database import engine, get_db
 from app.exceptions import TaskNotFoundError
 from app.models import TaskDB
 from app.repositories import SQLAlchemyTaskRepository
-from app.schemas import Task, TaskIn,TaskStats, TaskUpdate
+from app.schemas import Task, TaskIn, TaskStats, TaskUpdate
 from app.services import TaskManager
 
 logging.basicConfig(
@@ -141,6 +141,7 @@ async def task_not_found_handler(request: Request, exc: TaskNotFoundError) -> JS
 
 
 #region Endpoints
+
 @app.get("/")
 def root() -> dict[str, str]:
     """Return the API's welcome message."""

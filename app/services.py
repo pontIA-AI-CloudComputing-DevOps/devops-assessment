@@ -5,12 +5,12 @@ Business logic layer.
 storage to a `TaskRepository`.
 """
 
+import logging
+
 from app.exceptions import TaskNotFoundError
 from app.models import TaskDB
 from app.repositories import TaskRepository
 from app.schemas import TaskIn, TaskStats, TaskUpdate
-import logging
-
 
 logger = logging.getLogger(__name__)
 
