@@ -1,10 +1,14 @@
+# Secretos
+**/.env
+credenciales.json
+
+# Fuera del alcance de los `COPY`.
 .git
 .github
 tests
-__pycache__
-*.pyc
 .venv
-**/.env
-devops
-*.pdf
-credenciales.json
+
+# «Bytecode» de Python y cachés de utilidades.
+**/__pycache__
+**/*.pyc
+.pytest_cache
