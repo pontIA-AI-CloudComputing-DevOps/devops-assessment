@@ -1,10 +1,15 @@
-__pycache__/
-*.pyc
+# Entorno virtual.
 .venv/
-.pytest_cache/
+
+# «Bytecode» de Python y cachés de utilidades.
+__pycache__
+*.pyc
+.pytest_cache
+
+# Secretos
 .env
 credenciales.json
 
-devops/
-*.pdf
-*.gz
+# Archivos SQLite
+*.db
+*.db-journal
