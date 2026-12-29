@@ -115,3 +115,24 @@ def test_auth_required():
     assert anon.get("/health").status_code == status.HTTP_200_OK
     bad = TestClient(app, headers=_basic(settings.auth_user, "mal"))
     assert bad.get("/tasks").status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_task_stats(client):
+    r1 = client.post("/tasks", json={**VALID_TASK, "title": "Pendiente"})
+    r2 = client.post("/tasks", json={**VALID_TASK, "title": "Completada"})
+    tid1, tid2 = r1.json()["id"], r2.json()["id"]
+    client.put(f"/tasks/{tid2}", json={**VALID_TASK, "title": "Completada", "done": True})
+
+    r = client.get("/tasks/stats")
+    assert r.status_code == status.HTTP_200_OK
+    stats = r.json()
+    assert stats["total"] == 2
+    assert stats["completed"] == 1
+    assert stats["pending"] == 1
+
+    client.delete(f"/tasks/{tid1}")
+    client.delete(f"/tasks/{tid2}")
+
+
+def test_task_stats_requires_auth():
+    assert anon.get("/tasks/stats").status_code == status.HTTP_401_UNAUTHORIZED
