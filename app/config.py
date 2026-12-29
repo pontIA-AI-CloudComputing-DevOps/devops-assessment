@@ -1,15 +1,20 @@
-"""Application configuration, loaded from environment variables."""
+"""Application configuration, loaded from environment variables and `.env`."""
 
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """
-    Application settings, read from environment variables.
+    Application settings, read from environment variables and `.env`.
 
     With `pydantic_settings.BaseSettings`, each setting is read from the
-    environment variable of the same name (case-insensitive).
+    environment variable of the same name (case-insensitive). Values
+    missing from the environment are read from `.env`, if it exists.
     """
+
+    # Lee `.env` del directorio de trabajo, si existe. Las variables de entorno tienen prioridad:
+    # [pydantic-settings, Dotenv (.env) support](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/#dotenv-env-support).
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     app_version: str = "dev"
     # Autenticación básica. Valores por defecto de la práctica; en despliegue real
