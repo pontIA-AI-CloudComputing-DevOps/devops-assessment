@@ -43,3 +43,8 @@ class TaskUpdate(TaskIn):
     """Request body for updating a task."""
 
     done: bool = Field(description="Whether the task has been completed.")
+
+class TaskStats(BaseModel):
+    total: int
+    completed: int
+    pending: int

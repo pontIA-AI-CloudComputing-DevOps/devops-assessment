@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+from sqlalchemy import func, select
 from app.models import TaskDB
 
 
@@ -75,6 +75,16 @@ class TaskRepository(ABC):
             TaskDB: The updated record, reloaded from the database.
         """
 
+    @abstractmethod
+    def get_stats(self) -> tuple[int, int]:
+        """
+        Return the total and completed task counts.
+
+        Returns:
+            tuple[int, int]: A pair `(total, completed)` with the total
+                number of stored tasks and how many are marked as done.
+        """
+
 
 class SQLAlchemyTaskRepository(TaskRepository):
     """
@@ -84,6 +94,7 @@ class SQLAlchemyTaskRepository(TaskRepository):
     """
 
     _session: Session
+    
 
     def __init__(self, session: Session):
         """
@@ -115,3 +126,13 @@ class SQLAlchemyTaskRepository(TaskRepository):
         self._session.commit()  # `add()` no es necesario. La sesión rastrea objetos con cambios pendientes.
         self._session.refresh(task)
         return task
+
+    def get_stats(self) -> tuple[int, int]:
+        total = self._session.scalar(select(func.count(TaskDB.id))) or 0
+        completed = (
+            self._session.scalar(
+                select(func.count(TaskDB.id)).where(TaskDB.done.is_(True))
+            )
+            or 0
+        )
+        return total, completed
