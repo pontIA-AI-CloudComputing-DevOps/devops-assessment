@@ -3,3 +3,5 @@
 -c constraints.txt
 fastapi==0.115.0
 uvicorn[standard]==0.30.6
+sqlalchemy==2.1.10
+pydantic-settings==2.16.4
