@@ -115,7 +115,7 @@ En local, la API lee las credenciales de `.env` (plantilla: `.env.example`). Sin
 
 El paso `Obtener URL` consigue el FQDN de la Container App y falla si esta no tiene *ingress* externo. Después, `Comprobar salud` llama a `https://<fqdn>/health` hasta 6 veces, con 10 s de espera, y el *workflow* falla si la API no responde con éxito. Por último, la URL se muestra en el resumen de la ejecución.
 
-`/health` no requiere autenticación, por eso el *workflow* puede llamarlo sin credenciales.
+`/` y `/health` no requieren autenticación, por eso el *workflow* puede llamar a `/health` sin credenciales.
 
 ## 6. Aspectos que vigilar
 
