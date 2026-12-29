@@ -1,8 +1,36 @@
 import base64
 
+import pytest
+from fastapi import status
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app.config import settings
+from app.database import Base, get_db
 from app.main import app
+
+# Constants
+TASK_CONTENTS = "Configurar GitHub Actions"
+TASK_TITLE = "Aprender CI/CD"
+TASK_DEADLINE = "2026-12-31"
+VALID_TASK = {
+    "title": TASK_TITLE,
+    "contents": TASK_CONTENTS,
+    "deadline": TASK_DEADLINE
+}
+
+# BD SQLite en memoria, exclusiva de los tests. Con `StaticPool`, todas
+# las sesiones comparten una única conexión y, por tanto, la misma BD, lo
+# cual no representa un problema porque los tests acceden de uno en uno:
+# [SQLAlchemy, Using StaticPool for Single-Connection Memory Databases](https://docs.sqlalchemy.org/en/21/dialects/sqlite.html#using-staticpool-for-single-connection-memory-databases).
+test_engine = create_engine(
+    "sqlite://",
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
+TestSessionLocal = sessionmaker(bind=test_engine, autoflush=False)
 
 
 def _basic(user, pwd):
@@ -10,45 +38,80 @@ def _basic(user, pwd):
     return {"Authorization": f"Basic {token}"}
 
 
-client = TestClient(app, headers=_basic("admin", "12345678"))
+def _get_test_db():
+    with TestSessionLocal() as db:
+        yield db
+
+
+# `autouse=True` aplica el «fixture» a todos los tests del módulo sin pedirlo como parámetro:
+# [pytest, Autouse fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html#autouse-fixtures-fixtures-you-don-t-have-to-request).
+# `get_db` se sustituye por `_get_test_db` mientras duran los tests y después se restablece:
+# [FastAPI, Testing Dependencies with Overrides](https://fastapi.tiangolo.com/advanced/testing-dependencies/#use-the-app-dependency-overrides-attribute).
+@pytest.fixture(scope="module", autouse=True)
+def isolated_db():
+    Base.metadata.create_all(test_engine)
+    app.dependency_overrides[get_db] = _get_test_db
+    yield
+    app.dependency_overrides = {}
+    Base.metadata.drop_all(test_engine)
+
+
+# `@pytest.fixture` prepara algo que las funciones de prueba necesitan. Cuando un test tiene un
+# parámetro cuyo nombre coincide con el «fixture», pytest ejecuta este último y pasa el resultado:
+# - [pytest, "About fixtures"](https://docs.pytest.org/en/stable/explanation/fixtures.html).
+# - [pytest, requesting fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html#requesting-fixtures).
+# `scope="module"` abre un único cliente para todo el archivo/módulo:
+# [pytest, fixture scopes](https://docs.pytest.org/en/stable/how-to/fixtures.html#fixture-scopes).
+@pytest.fixture(scope="module")
+def client():
+    # Dentro de un bloque `with`, `TestClient` ejecutaría `lifespan()` y su `create_all()`
+    # escribiría en la BD de la aplicación. Las tablas de los tests las crea `isolated_db`:
+    # [FastAPI, Testing Lifespan Dependencies](https://fastapi.tiangolo.com/advanced/testing-lifespan/).
+    return TestClient(app, headers=_basic(settings.auth_user, settings.auth_password))
+
+
 anon = TestClient(app)
 
 
-def test_health():
+def test_health(client):
     r = client.get("/health")
-    assert r.status_code == 200
+    assert r.status_code == status.HTTP_200_OK
     assert r.json() == {"status": "ok"}
 
 
-def test_crud_flow():
-    r = client.post("/tasks", json={"title": "aprender CI/CD"})
-    assert r.status_code == 201
+def test_crud_flow(client):
+    r = client.post("/tasks", json=VALID_TASK)
+    assert r.status_code == status.HTTP_201_CREATED
     tid = r.json()["id"]
 
-    assert client.get(f"/tasks/{tid}").json()["title"] == "aprender CI/CD"
+    assert client.get(f"/tasks/{tid}").json()["title"] == TASK_TITLE
 
-    r = client.put(f"/tasks/{tid}", json={"title": "aprender CI/CD", "done": True})
+    r = client.put(f"/tasks/{tid}", json={**VALID_TASK, "done": True})
     assert r.json()["done"] is True
 
     assert any(t["id"] == tid for t in client.get("/tasks").json())
 
-    assert client.delete(f"/tasks/{tid}").status_code == 204
-    assert client.get(f"/tasks/{tid}").status_code == 404
+    assert client.delete(f"/tasks/{tid}").status_code == status.HTTP_204_NO_CONTENT
+    assert client.get(f"/tasks/{tid}").status_code == status.HTTP_404_NOT_FOUND
 
 
-def test_validation_and_404():
-    assert client.post("/tasks", json={"title": ""}).status_code == 422
-    assert client.delete("/tasks/99999").status_code == 404
-    assert client.put("/tasks/99999", json={"title": "x"}).status_code == 404
+def test_validation_and_404(client):
+    response = client.post("/tasks", json={**VALID_TASK, "title": ""})
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    assert client.delete("/tasks/99999").status_code == status.HTTP_404_NOT_FOUND
+
+    response = client.put("/tasks/99999", json={**VALID_TASK, "done": False})
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
-def test_cors_headers():
+def test_cors_headers(client):
     r = client.get("/health", headers={"Origin": "http://example.com"})
     assert r.headers["access-control-allow-origin"] == "*"
 
 
 def test_auth_required():
-    assert anon.get("/tasks").status_code == 401
-    assert anon.get("/health").status_code == 200
-    bad = TestClient(app, headers=_basic("admin", "mal"))
-    assert bad.get("/tasks").status_code == 401
+    assert anon.get("/tasks").status_code == status.HTTP_401_UNAUTHORIZED
+    assert anon.get("/health").status_code == status.HTTP_200_OK
+    bad = TestClient(app, headers=_basic(settings.auth_user, "mal"))
+    assert bad.get("/tasks").status_code == status.HTTP_401_UNAUTHORIZED
