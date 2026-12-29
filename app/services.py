@@ -8,8 +8,11 @@ storage to a `TaskRepository`.
 from app.exceptions import TaskNotFoundError
 from app.models import TaskDB
 from app.repositories import TaskRepository
-from app.schemas import TaskIn, TaskUpdate
+from app.schemas import TaskIn, TaskStats, TaskUpdate
+import logging
 
+
+logger = logging.getLogger(__name__)
 
 class TaskManager:
     """
@@ -40,7 +43,9 @@ class TaskManager:
             TaskDB: The created task.
         """
         task = TaskDB(**data.model_dump())
-        return self._repository.add(task)
+        created = self._repository.add(task)
+        logger.info("Task created id=%s title=%r", created.id, created.title)
+        return created
 
     def delete(self, task_id: int) -> None:
         """
@@ -54,6 +59,7 @@ class TaskManager:
         """
         task = self.get(task_id)
         self._repository.delete(task)
+        logger.info("Task deleted id=%s", task_id)
 
     def get(self, task_id: int) -> TaskDB:
         """
@@ -104,4 +110,16 @@ class TaskManager:
         for field, value in data.model_dump().items():
             setattr(task, field, value)
 
-        return self._repository.save(task)
+        updated = self._repository.save(task)
+        logger.info("Task updated id=%s done=%s", updated.id, updated.done)
+        return updated
+
+    def get_stats(self) -> TaskStats:
+        """
+        Return task count statistics.
+
+        Returns:
+            TaskStats: Total, completed, and pending task counts.
+        """
+        total, completed = self._repository.get_stats()
+        return TaskStats(total=total, completed=completed, pending=total - completed)

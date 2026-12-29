@@ -6,6 +6,7 @@ authentication, plus the public `/` and `/health` endpoints.
 """
 
 import secrets
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -22,8 +23,14 @@ from app.database import engine, get_db
 from app.exceptions import TaskNotFoundError
 from app.models import TaskDB
 from app.repositories import SQLAlchemyTaskRepository
-from app.schemas import Task, TaskIn, TaskUpdate
+from app.schemas import Task, TaskIn,TaskStats, TaskUpdate
 from app.services import TaskManager
+
+logging.basicConfig(
+    level=settings.log_level.upper(),
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 # Constants
 APP_DESCRIPTION = "Task management app."
@@ -63,6 +70,7 @@ def require_auth(credentials: Annotated[HTTPBasicCredentials, Depends(_security)
         settings.auth_password.encode()
     )
     if not (user_ok and pass_ok):
+        logger.warning("Failed authentication attempt user=%r", credentials.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -125,15 +133,14 @@ async def task_not_found_handler(request: Request, exc: TaskNotFoundError) -> JS
     Returns:
         JSONResponse: A 404 response whose `detail` names the missing ID.
     """
+    logger.warning("Task not found: %s", exc)
     return JSONResponse(
         content={"detail": str(exc)},
         status_code=status.HTTP_404_NOT_FOUND
     )
 
 
-#
-# Endpoints
-#
+#region Endpoints
 @app.get("/")
 def root() -> dict[str, str]:
     """Return the API's welcome message."""
@@ -181,6 +188,23 @@ def create_task(task: TaskIn, mgr: TaskManagerDep) -> TaskDB:
     """
     return mgr.create(task)
 
+@app.get(
+    "/tasks/stats",
+    dependencies=[Depends(require_auth)],
+    response_model=TaskStats,
+)
+def get_task_stats(mgr: TaskManagerDep) -> TaskStats:
+    """
+    Return task count statistics.
+
+    \f
+    Args:
+        mgr (TaskManager): Injected by `get_task_mgr`.
+
+    Returns:
+        TaskStats: Total, completed, and pending task counts.
+    """
+    return mgr.get_stats()
 
 @app.get(
     "/tasks/{task_id}",
@@ -241,3 +265,5 @@ def delete_task(task_id: int, mgr: TaskManagerDep) -> None:
         mgr (TaskManager): Injected by `get_task_mgr`.
     """
     mgr.delete(task_id)
+
+# endregion
