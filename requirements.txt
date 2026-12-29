@@ -1,2 +1,5 @@
+# Aplica las versiones fijadas en constraints.txt a esta instalación y a requirements-dev.txt:
+# [pip, Requirements File Format](https://pip.pypa.io/en/stable/reference/requirements-file-format/#referring-to-other-requirements-files).
+-c constraints.txt
 fastapi==0.115.0
 uvicorn[standard]==0.30.6
