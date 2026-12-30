@@ -166,13 +166,15 @@ Respuestas de error:
 
 ## Uso local
 
+Requiere Python 3.12, la misma versión que usan CI y la imagen Docker. En Windows se instala con `py install 3.12` ([Python, Installing runtimes](https://docs.python.org/3/using/windows.html#installing-runtimes)).
+
 Desde la raíz del proyecto, pues `.env` se lee del directorio de trabajo:
 
 ```bash
-python -m venv .venv
+python3.12 -m venv .venv                 # Windows (PowerShell): py -V:3.12 -m venv .venv
 source .venv/bin/activate                # Windows (PowerShell): .venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
-cp .env.example .env                     # Cambiar AUTH_PASSWORD
+cp .env.example .env                     # Solo la primera vez: sobrescribe `.env`. Cambiar AUTH_PASSWORD
 pytest                                   # Usa su propia base de datos en memoria
 uvicorn app.main:app --reload            # http://localhost:8000/docs
 ```
