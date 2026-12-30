@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi import status
@@ -136,3 +137,10 @@ def test_task_stats(client):
 
 def test_task_stats_requires_auth():
     assert anon.get("/tasks/stats").status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_creation_date_is_utc(client):
+    response = client.post("/tasks", json={**VALID_TASK})
+    creation_date = datetime.fromisoformat(response.json()["creation_date"])
+    assert creation_date.utcoffset() == timedelta(0)
+    client.delete(f"/tasks/{response.json()['id']}")
