@@ -290,7 +290,7 @@ az containerapp list --query "[?name=='ca-devops-grupo-4'].resourceGroup" -o tsv
 
 > 💡 El almacenamiento del contenedor es efímero, así que las tareas se guardan fuera de Azure, en una base de datos PostgreSQL de Aiven, donde se conservan tras cada despliegue y tras `destroy.yml` (ver [PROBLEMAS.md](PROBLEMAS.md)).
 
-> ⚠️ El servicio de Aiven usa el plan gratuito, que tiene limitaciones ([Aiven, PostgreSQL free tier](https://aiven.io/docs/products/postgresql/concepts/pg-free-tier)):
-> - Aiven puede apagarlo si no se usa, tras enviar un aviso. Mientras esté apagado, la API no puede arrancar y, si ya estaba en marcha, las rutas de `/tasks` fallan. Se puede volver a encender en cualquier momento desde su consola.
+> ⚠️ Limitaciones del plan gratuito de Aiven ([Aiven, PostgreSQL free tier](https://aiven.io/docs/products/postgresql/concepts/pg-free-tier)):
+> - Aiven puede apagar el servicio si no se usa, previo aviso. Mientras esté apagado, la API no puede arrancar y, si ya estaba en marcha, las rutas de `/tasks` fallan. Se puede volver a encender en cualquier momento desde su consola.
 > - Aiven puede cambiar el proveedor, la región o la configuración en cualquier momento.
 > - No incluye soporte ni garantía de disponibilidad (SLA), y está limitado a 1 GB de disco y 20 conexiones.
