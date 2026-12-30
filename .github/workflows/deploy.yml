@@ -21,18 +21,7 @@ jobs:
       - uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
-      - name: Configurar secretos
-        env:
-          AUTH_PASSWORD: ${{ secrets.AUTH_PASSWORD }}
-          DB_URL: ${{ secrets.DB_URL }}
-        run: |
-          az containerapp secret set \
-            --name "${{ vars.AZURE_CONTAINER_APP }}" \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-            --secrets \
-              "auth-password=$AUTH_PASSWORD" \
-              "db-url=$DB_URL"
-      # El repositorio de Docker Hub es privado: Azure necesita credenciales para descargar la imagen
+      # El repositorio de Docker Hub es privado. Azure necesita credenciales para descargar la imagen.
       - name: Configurar acceso a Docker Hub
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -45,9 +34,11 @@ jobs:
             --username "$DOCKERHUB_USERNAME" \
             --password "$DOCKERHUB_TOKEN"
       - name: Actualizar Container App
-        # El sufijo fuerza una revisión nueva, también tras haber desactivado las anteriores
+        # El sufijo fuerza una revisión nueva, también tras haber desactivado las anteriores.
         env:
           IMAGE_TAG: ${{ inputs.image_tag }}
+          AUTH_PASSWORD: ${{ secrets.AUTH_PASSWORD }}
+          DB_URL: ${{ secrets.DB_URL }}
         run: |
           az containerapp update \
             --name "${{ vars.AZURE_CONTAINER_APP }}" \
@@ -56,9 +47,10 @@ jobs:
             --revision-suffix "r${{ github.run_number }}-${{ github.run_attempt }}" \
             --set-env-vars \
               AUTH_USER="${{ vars.AUTH_USER || 'admin' }}" \
-              AUTH_PASSWORD=secretref:auth-password \
-              DB_URL=secretref:db-url \
-              CORS_ORIGINS="${{ vars.CORS_ORIGINS || '*' }}"
+              AUTH_PASSWORD="$AUTH_PASSWORD" \
+              DB_URL="$DB_URL" \
+              CORS_ORIGINS="${{ vars.CORS_ORIGINS || '*' }}" \
+            --output none
       # La revisión anterior sigue respondiendo hasta que la nueva está lista, así que
       # `/health` por sí solo no demuestra que la imagen nueva haya arrancado
       - name: Esperar a la revisión nueva

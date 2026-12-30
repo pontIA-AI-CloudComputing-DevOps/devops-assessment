@@ -16,11 +16,15 @@ Registro técnico de las incidencias detectadas durante el desarrollo y el despl
 - **Problema:** Al usar un `.env` copiado de `.env.example`, `docker run --env-file .env` fallaba al arrancar (`unable to open database file`): la plantilla definía `DB_URL=sqlite:///./tasks.db`, sobrescribiendo el `DB_URL` de la imagen y apuntando a `/srv`, donde `appuser` no tiene permisos de escritura.
 - **Solución:** Dejar `DB_URL` comentada en `.env.example`. En local, `Settings` mantiene el mismo valor por defecto.
 
+### Contraseña y `DB_URL` visibles en la configuración de Azure
+- **Problema:** `deploy.yml` pasa `AUTH_PASSWORD` y `DB_URL` a la Container App como variables de entorno normales, no como secretos. Cualquiera que pueda ver la configuración de la app en Azure puede leer ambos valores, y `DB_URL` incluye la contraseña de la base de datos.
+- **Estado:** Limitación aceptada para no depender de `az containerapp secret set`, que requiere un permiso adicional (ver [Permiso insuficiente para configurar la Container App](#permiso-insuficiente-para-configurar-la-container-app)). El comando de despliegue usa `--output none` para que su respuesta no muestre los valores en el *log* público ([Azure CLI, Output formats](https://learn.microsoft.com/en-us/cli/azure/format-output-azure-cli)).
+
 ## Base de datos y persistencia
 
 ### Pérdida de datos en Azure Container Apps
 - **Problema:** La API guardaba las tareas en un archivo SQLite dentro del contenedor. En Azure Container Apps, ese almacenamiento es efímero y desaparece al detener o reiniciar el contenedor. Además, `deploy.yml` crea una revisión nueva en cada ejecución (`--revision-suffix`), y `destroy.yml` con `desactivar` detiene las revisiones activas, así que en ambos casos se perdían las tareas.
-- **Solución:** En local, un volumen de Docker (`-v tasks-data:/srv/data`) conserva los datos. En Azure, las tareas se guardan en una base de datos PostgreSQL de Aiven, externa al contenedor, dada la restricción de no crear recursos en Azure. La API se conecta con psycopg 3 mediante `DB_URL`, que `deploy.yml` guarda como secreto de la Container App. Las limitaciones del plan gratuito se describen en el [README](README.md#azure).
+- **Solución:** En local, un volumen de Docker (`-v tasks-data:/srv/data`) conserva los datos. En Azure, las tareas se guardan en una base de datos PostgreSQL de Aiven, externa al contenedor, dada la restricción de no crear recursos en Azure. La API se conecta con psycopg 3 mediante `DB_URL`, que `deploy.yml` guardaba al principio como secreto de la Container App. Ahora la pasa como variable de entorno por falta de permisos en Azure (ver [Permiso insuficiente para configurar la Container App](#permiso-insuficiente-para-configurar-la-container-app)). Las limitaciones del plan gratuito se describen en el [README](README.md#azure).
 
 ### Permisos de escritura de `appuser` en el volumen
 - **Problema:** El volumen debía montarse en una carpeta propia para no sobrescribir `/srv`. Si la carpeta no existe en la imagen, Docker crea el punto de montaje como `root`, impidiendo que `appuser` cree la base de datos (`Permission denied`).
@@ -53,6 +57,11 @@ Registro técnico de las incidencias detectadas durante el desarrollo y el despl
 ### Despliegue sin acceso al repositorio privado de Docker Hub
 - **Problema:** La imagen está en un repositorio privado de Docker Hub, pero `deploy.yml` no daba a Azure ninguna credencial para descargarla.
 - **Solución:** Registrar el acceso con `az containerapp registry set` antes de actualizar la Container App.
+
+### Permiso insuficiente para configurar la Container App
+- **Problema:** *Deploy* falló en `az containerapp secret set` con `LinkedAuthorizationFailed`, porque el *service principal* no tenía el permiso `Microsoft.App/managedEnvironments/join/action`. Ese comando reenvía la definición completa de la app (PUT), incluido el entorno al que pertenece.
+- **Solución:** Eliminar ese paso y pasar los valores como variables de entorno con `az containerapp update`, que solo envía los cambios (PATCH).
+- **Pendiente:** `az containerapp registry set`, que guarda las credenciales de Docker Hub, también usa PUT. El permiso se ha concedido de forma temporal, así que se espera que ese paso falle con el mismo error cuando se retire. Las alternativas son mantener el permiso, guardar las credenciales una vez y eliminar el paso, o hacer pública la imagen.
 
 ### Comprobación de salud contra la revisión anterior
 - **Problema:** En modo de revisión única, la revisión anterior recibe el tráfico hasta que la nueva está lista, así que `/health` podía responder bien aunque la imagen nueva no arrancara.

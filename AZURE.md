@@ -103,9 +103,10 @@ openssl rand -base64 24
 
 ## 3. Cómo viaja `AUTH_PASSWORD` hasta el contenedor
 
-1. **Configurar secretos.** Pasa el secreto al *shell* por una variable de entorno (`env: AUTH_PASSWORD`) y ejecuta `az containerapp secret set --secrets "auth-password=$AUTH_PASSWORD"`. Esto crea el secreto `auth-password` en la Container App. Del mismo modo, `DB_URL` se guarda como `db-url`.
-2. **Actualizar Container App.** Cambia la imagen a `<DOCKERHUB_USERNAME>/tasks-api:<image_tag>` y define las variables de entorno con `--set-env-vars`. `AUTH_PASSWORD=secretref:auth-password` hace que el contenedor reciba el valor del secreto, sin que aparezca en texto plano en la configuración de la app. `DB_URL=secretref:db-url` funciona igual. El sufijo de `--revision-suffix` fuerza una revisión nueva en cada ejecución, también tras desactivar las anteriores con `destroy.yml`.
-3. **La API** lee `AUTH_USER` y `AUTH_PASSWORD` a través de `Settings` (`app/config.py`) y los compara con `secrets.compare_digest`.
+Al principio, un paso previo (`Configurar secretos`) guardaba `AUTH_PASSWORD` y `DB_URL` como secretos de la Container App con `az containerapp secret set`, y el contenedor los recibía mediante `secretref`, sin que aparecieran en texto plano en la configuración de la app. Ese paso se eliminó porque el *service principal* no tenía el permiso que requiere (ver [PROBLEMAS.md](PROBLEMAS.md#permiso-insuficiente-para-configurar-la-container-app)). Ahora el recorrido es este:
+
+1. **Actualizar Container App.** Recibe ambos secretos de GitHub por `env:`, cambia la imagen a `<DOCKERHUB_USERNAME>/tasks-api:<image_tag>` y define las variables de entorno del contenedor con `--set-env-vars`. Los dos valores quedan en texto plano en la configuración de la app, así que puede leerlos cualquiera que la vea en Azure. `--output none` evita que la respuesta del comando los muestre en el *log*. El sufijo de `--revision-suffix` fuerza una revisión nueva en cada ejecución, también tras desactivar las anteriores con `destroy.yml`.
+2. **La API** lee `AUTH_USER` y `AUTH_PASSWORD` a través de `Settings` (`app/config.py`) y los compara con `secrets.compare_digest`.
 
 Pasar el secreto por `env:` y usarlo como `$AUTH_PASSWORD` evita interpolarlo directamente en el *script*, y GitHub lo enmascara en los *logs*.
 
