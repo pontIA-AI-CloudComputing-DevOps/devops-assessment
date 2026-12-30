@@ -78,8 +78,9 @@ Usados por `deploy.yml` y, en el caso de `AZURE_CREDENTIALS`, también por `dest
 | `AZURE_CREDENTIALS` | JSON del *service principal* |
 | `AUTH_PASSWORD` | Contraseña de la API. De libre elección |
 | `DOCKERHUB_USERNAME` | Usuario de Docker Hub donde está la imagen `tasks-api` |
+| `DOCKERHUB_TOKEN` | *Access token* de Docker Hub. El repositorio es privado, así que Azure lo necesita para descargar la imagen (`build.yml` lo usa además para publicarla) |
 
-`DOCKERHUB_TOKEN` también existe, pero solo lo usa `build.yml` para publicar la imagen.
+El paso `Configurar acceso a Docker Hub` ejecuta `az containerapp registry set`, que guarda el *token* como secreto de la Container App. Si se revoca o caduca, Azure deja de poder descargar la imagen: hay que actualizar el secreto en GitHub y volver a lanzar *Deploy*.
 
 ### Variables
 Usadas por `deploy.yml` y, en el caso de las dos de Azure, también por `destroy.yml`.
@@ -113,7 +114,7 @@ En local, la API lee las credenciales de `.env` (plantilla: `.env.example`). Sin
 
 ## 5. Comprobación de salud
 
-El paso `Obtener URL` consigue el FQDN de la Container App y falla si esta no tiene *ingress* externo. Después, `Comprobar salud` llama a `https://<fqdn>/health` hasta 6 veces, con 10 s de espera, y el *workflow* falla si la API no responde con éxito. Por último, la URL se muestra en el resumen de la ejecución.
+Primero, `Esperar a la revisión nueva` comprueba que la última revisión lista es la recién creada: hasta entonces la anterior sigue respondiendo, y `/health` no probaría nada. Después, el paso `Obtener URL` consigue el FQDN de la Container App y falla si esta no tiene *ingress* externo. Después, `Comprobar salud` llama a `https://<fqdn>/health` hasta 6 veces, con 10 s de espera, y el *workflow* falla si la API no responde con éxito. Por último, la URL se muestra en el resumen de la ejecución.
 
 `/` y `/health` no requieren autenticación, por eso el *workflow* puede llamar a `/health` sin credenciales.
 

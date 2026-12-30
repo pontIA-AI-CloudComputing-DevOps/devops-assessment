@@ -50,6 +50,14 @@ Registro técnico de los incidencias detectadas durante el desarrollo y el despl
 - **Problema:** El README referenciaba `deploy.yml`, pero el archivo real se llamaba `cd.yml`.
 - **Solución:** Renombrar `cd.yml` a `deploy.yml`, añadir `destroy.yml` para parar o borrar la Container App y actualizar `README.md` y `AZURE.md`.
 
+### Despliegue sin acceso al repositorio privado de Docker Hub
+- **Problema:** La imagen está en un repositorio privado de Docker Hub, pero `deploy.yml` no daba a Azure ninguna credencial para descargarla.
+- **Solución:** Registrar el acceso con `az containerapp registry set` antes de actualizar la Container App.
+
+### Comprobación de salud contra la revisión anterior
+- **Problema:** En modo de revisión única, la revisión anterior recibe el tráfico hasta que la nueva está lista, así que `/health` podía responder bien aunque la imagen nueva no arrancara.
+- **Solución:** Esperar a que `latestReadyRevisionName` sea la revisión recién creada antes de comprobar `/health`.
+
 ### Publicación en Docker Hub sin ejecutar tests
 - **Problema:** `build.yml` construía y publicaba la imagen en cada *push* a `main` sin pasar `pytest`, dependiendo únicamente de que CI hubiera terminado en verde en la PR.
 - **Solución:** Añadir el *job* `test` en `build.yml` y hacer que `publish` dependa de él mediante `needs: test`.

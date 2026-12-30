@@ -196,7 +196,7 @@ docker run -p 8000:8000 --env-file .env -v tasks-data:/srv/data tasks-api
 
 1. **CI** (`pull_request` a `main`): ejecuta pytest y comprueba que la imagen se construye.
 2. **Build** (`push` a `main`): ejecuta pytest y, solo si los tests pasan, publica `tasks-api:latest` y `tasks-api:<sha>` en Docker Hub.
-3. **Deploy** (`workflow_dispatch`): actualiza la Container App con el *tag* indicado, comprueba `/health` y muestra la URL en el resumen de la ejecución.
+3. **Deploy** (`workflow_dispatch`): actualiza la Container App con el *tag* indicado, espera a que la revisión nueva esté lista, comprueba `/health` y muestra la URL en el resumen de la ejecución.
 4. **Destroy** (`workflow_dispatch`): pide escribir el nombre de la app. `desactivar` (por defecto) la para y se recupera lanzando *Deploy*. `eliminar` la borra: *Deploy* no puede volver a crearla.
 
 *Deploy* y *Destroy* comparten grupo de concurrencia, por lo que nunca se ejecutan a la vez.
@@ -229,7 +229,7 @@ Los secretos se encuentran en **Settings → Secrets and variables → Actions**
 | Nombre | Contenido | Usado en |
 |---|---|---|
 | `DOCKERHUB_USERNAME` | Usuario de Docker Hub | `build.yml`, `deploy.yml` |
-| `DOCKERHUB_TOKEN` | *Access token* de Docker Hub con permiso de escritura (Docker Hub → Account Settings → Personal access tokens) | `build.yml` |
+| `DOCKERHUB_TOKEN` | *Access token* de Docker Hub con permiso de escritura (Docker Hub → Account Settings → Personal access tokens). `deploy.yml` lo guarda en la Container App para descargar la imagen | `build.yml`, `deploy.yml` |
 | `AZURE_CREDENTIALS` | JSON del *service principal* (ver [Azure](#azure)) | `deploy.yml`, `destroy.yml` |
 | `AUTH_PASSWORD` | Contraseña de la API. Se guarda como secreto de la Container App. Usar una distinta de la de desarrollo | `deploy.yml` |
 
