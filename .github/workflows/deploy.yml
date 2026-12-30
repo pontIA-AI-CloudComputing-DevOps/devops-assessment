@@ -29,18 +29,47 @@ jobs:
             --name "${{ vars.AZURE_CONTAINER_APP }}" \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --secrets "auth-password=$AUTH_PASSWORD"
+      # El repositorio de Docker Hub es privado: Azure necesita credenciales para descargar la imagen
+      - name: Configurar acceso a Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          az containerapp registry set \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --server docker.io \
+            --username "$DOCKERHUB_USERNAME" \
+            --password "$DOCKERHUB_TOKEN"
       - name: Actualizar Container App
         # El sufijo fuerza una revisión nueva, también tras haber desactivado las anteriores
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
           az containerapp update \
             --name "${{ vars.AZURE_CONTAINER_APP }}" \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-            --image "${{ secrets.DOCKERHUB_USERNAME }}/tasks-api:${{ inputs.image_tag }}" \
+            --image "docker.io/${{ secrets.DOCKERHUB_USERNAME }}/tasks-api:$IMAGE_TAG" \
             --revision-suffix "r${{ github.run_number }}-${{ github.run_attempt }}" \
             --set-env-vars \
               AUTH_USER="${{ vars.AUTH_USER || 'admin' }}" \
               AUTH_PASSWORD=secretref:auth-password \
               CORS_ORIGINS="${{ vars.CORS_ORIGINS || '*' }}"
+      # La revisión anterior sigue respondiendo hasta que la nueva está lista, así que
+      # `/health` por sí solo no demuestra que la imagen nueva haya arrancado
+      - name: Esperar a la revisión nueva
+        env:
+          SUFIJO: r${{ github.run_number }}-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 30); do
+            LISTA=$(az containerapp show --name "${{ vars.AZURE_CONTAINER_APP }}" \
+              --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+              --query properties.latestReadyRevisionName -o tsv)
+            [[ "$LISTA" == *"--$SUFIJO" ]] && exit 0
+            sleep 10
+          done
+          echo "::error::La revisión $SUFIJO no está lista. Última lista: $LISTA"
+          exit 1
       - name: Obtener URL
         id: url
         run: |
