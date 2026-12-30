@@ -1,6 +1,6 @@
 # Problemas encontrados y cómo se resolvieron
 
-Registro técnico de los incidencias detectadas durante el desarrollo y el despliegue de `tasks-api`, agrupadas por ámbito.
+Registro técnico de las incidencias detectadas durante el desarrollo y el despliegue de `tasks-api`, agrupadas por ámbito.
 
 ## Seguridad y configuración
 
@@ -19,8 +19,8 @@ Registro técnico de los incidencias detectadas durante el desarrollo y el despl
 ## Base de datos y persistencia
 
 ### Pérdida de datos en Azure Container Apps
-- **Problema:** La API guarda las tareas en un archivo SQLite dentro del contenedor. En Azure Container Apps, ese almacenamiento es efímero y desaparece al detener o reiniciar el contenedor. Además, `deploy.yml` crea una revisión nueva en cada ejecución (`--revision-suffix`), y `destroy.yml` con `desactivar` detiene las revisiones activas, vaciando la base de datos.
-- **Solución:** En local, un volumen de Docker (`-v tasks-data:/srv/data`) conserva los datos. En Azure se asume la pérdida temporal y se documenta en el README. Como mejora futura, se puede conectar una base de datos gestionada externa (por ejemplo, Aiven) mediante `DB_URL` y su controlador correspondiente.
+- **Problema:** La API guardaba las tareas en un archivo SQLite dentro del contenedor. En Azure Container Apps, ese almacenamiento es efímero y desaparece al detener o reiniciar el contenedor. Además, `deploy.yml` crea una revisión nueva en cada ejecución (`--revision-suffix`), y `destroy.yml` con `desactivar` detiene las revisiones activas, así que en ambos casos se perdían las tareas.
+- **Solución:** En local, un volumen de Docker (`-v tasks-data:/srv/data`) conserva los datos. En Azure, las tareas se guardan en una base de datos PostgreSQL de Aiven, externa al contenedor, dada la restricción de no crear recursos en Azure. La API se conecta con psycopg 3 mediante `DB_URL`, que `deploy.yml` guarda como secreto de la Container App. Las limitaciones del plan gratuito se describen en el [README](README.md#azure).
 
 ### Permisos de escritura de `appuser` en el volumen
 - **Problema:** El volumen debía montarse en una carpeta propia para no sobrescribir `/srv`. Si la carpeta no existe en la imagen, Docker crea el punto de montaje como `root`, impidiendo que `appuser` cree la base de datos (`Permission denied`).
@@ -30,9 +30,9 @@ Registro técnico de los incidencias detectadas durante el desarrollo y el despl
 - **Problema:** Los tests usaban la aplicación con su configuración real: `lifespan()` creaba tablas en `tasks.db` y `pytest` creaba y borraba tareas sobre la base de datos de desarrollo. Además, las credenciales de prueba (`admin` / `12345678`) estaban escritas a mano.
 - **Solución:** Sobrescribir `get_db` con `app.dependency_overrides` para usar una SQLite en memoria en los tests, evitar el bloque `with` en `TestClient` para que no se ejecute `lifespan()` y leer las credenciales desde `settings`.
 
-### Persistencia de la zona horaria en SQLite
-- **Problema:** `creation_date` se escribe en UTC, pero SQLite no conserva la zona horaria, por lo que la API la devuelve sin ella (por ejemplo, `2026-12-29T03:46:28.606189`). Un cliente que la interprete como hora local la desplazaría una o dos horas en España.
-- **Solución:** Pendiente de aplicar. Ningún cliente actual interpreta esa fecha. La corrección consiste en un tipo de columna que la guarde en UTC sin zona y la vuelva a asignar al leerla ([SQLAlchemy, Store Timezone Aware Timestamps as Timezone Naive UTC](https://docs.sqlalchemy.org/en/21/core/custom_types.html#store-timezone-aware-timestamps-as-timezone-naive-utc)).
+### Persistencia de la zona horaria
+- **Problema:** `creation_date` se escribía en UTC, pero SQLite no conserva la zona horaria, por lo que la API la devolvía sin ella (por ejemplo, `2026-12-29T03:46:28.606189`). Un cliente que la interpretase como hora local la desplazaría una o dos horas en España. En PostgreSQL, además, se guardaba desplazada si la sesión no estaba en UTC.
+- **Solución:** Crear el tipo de columna `UTCDateTime` en `app/models.py`, que guarda la fecha en UTC sin zona y se la vuelve a asignar al leerla ([SQLAlchemy, Store Timezone Aware Timestamps as Timezone Naive UTC](https://docs.sqlalchemy.org/en/21/core/custom_types.html#store-timezone-aware-timestamps-as-timezone-naive-utc)).
 
 ## Código y API
 
