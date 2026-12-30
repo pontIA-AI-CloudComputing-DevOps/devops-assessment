@@ -235,8 +235,8 @@ Los secretos se encuentran en **Settings → Secrets and variables → Actions**
 | `DOCKERHUB_USERNAME` | Usuario de Docker Hub | `build.yml`, `deploy.yml` |
 | `DOCKERHUB_TOKEN` | *Access token* de Docker Hub con permiso de escritura (Docker Hub → Account Settings → Personal access tokens). `deploy.yml` lo guarda en la Container App para descargar la imagen | `build.yml`, `deploy.yml` |
 | `AZURE_CREDENTIALS` | JSON del *service principal* (ver [Azure](#azure)) | `deploy.yml`, `destroy.yml` |
-| `AUTH_PASSWORD` | Contraseña de la API. Se guarda como secreto de la Container App. Usar una distinta de la de desarrollo | `deploy.yml` |
-| `DB_URL` | URI de conexión de Aiven for PostgreSQL, tal como aparece en su consola. Se guarda como secreto de la Container App | `deploy.yml` |
+| `AUTH_PASSWORD` | Contraseña de la API. Antes se guardaba como secreto de la Container App. Ahora se pasa como variable de entorno por falta de permisos ([motivo](PROBLEMAS.md#permiso-insuficiente-para-configurar-la-container-app)), y puede leerla cualquiera que vea la configuración de la app en Azure. Usar una distinta de la de desarrollo | `deploy.yml` |
+| `DB_URL` | URI de conexión de Aiven for PostgreSQL, tal como aparece en su consola. Mismo cambio y misma visibilidad que `AUTH_PASSWORD` | `deploy.yml` |
 
 ### Variables
 
