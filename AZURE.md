@@ -77,6 +77,7 @@ Usados por `deploy.yml` y, en el caso de `AZURE_CREDENTIALS`, también por `dest
 |---|---|
 | `AZURE_CREDENTIALS` | JSON del *service principal* |
 | `AUTH_PASSWORD` | Contraseña de la API. De libre elección |
+| `DB_URL` | URI de conexión de Aiven for PostgreSQL |
 | `DOCKERHUB_USERNAME` | Usuario de Docker Hub donde está la imagen `tasks-api` |
 | `DOCKERHUB_TOKEN` | *Access token* de Docker Hub. El repositorio es privado, así que Azure lo necesita para descargar la imagen (`build.yml` lo usa además para publicarla) |
 
@@ -102,8 +103,8 @@ openssl rand -base64 24
 
 ## 3. Cómo viaja `AUTH_PASSWORD` hasta el contenedor
 
-1. **Configurar secreto de autenticación.** Pasa el secreto al *shell* por una variable de entorno (`env: AUTH_PASSWORD`) y ejecuta `az containerapp secret set --secrets "auth-password=$AUTH_PASSWORD"`. Esto crea el secreto `auth-password` en la Container App.
-2. **Actualizar Container App.** Cambia la imagen a `<DOCKERHUB_USERNAME>/tasks-api:<image_tag>` y define las variables de entorno con `--set-env-vars`. `AUTH_PASSWORD=secretref:auth-password` hace que el contenedor reciba el valor del secreto, sin que aparezca en texto plano en la configuración de la app. El sufijo de `--revision-suffix` fuerza una revisión nueva en cada ejecución, también tras desactivar las anteriores con `destroy.yml`.
+1. **Configurar secretos.** Pasa el secreto al *shell* por una variable de entorno (`env: AUTH_PASSWORD`) y ejecuta `az containerapp secret set --secrets "auth-password=$AUTH_PASSWORD"`. Esto crea el secreto `auth-password` en la Container App. Del mismo modo, `DB_URL` se guarda como `db-url`.
+2. **Actualizar Container App.** Cambia la imagen a `<DOCKERHUB_USERNAME>/tasks-api:<image_tag>` y define las variables de entorno con `--set-env-vars`. `AUTH_PASSWORD=secretref:auth-password` hace que el contenedor reciba el valor del secreto, sin que aparezca en texto plano en la configuración de la app. `DB_URL=secretref:db-url` funciona igual. El sufijo de `--revision-suffix` fuerza una revisión nueva en cada ejecución, también tras desactivar las anteriores con `destroy.yml`.
 3. **La API** lee `AUTH_USER` y `AUTH_PASSWORD` a través de `Settings` (`app/config.py`) y los compara con `secrets.compare_digest`.
 
 Pasar el secreto por `env:` y usarlo como `$AUTH_PASSWORD` evita interpolarlo directamente en el *script*, y GitHub lo enmascara en los *logs*.

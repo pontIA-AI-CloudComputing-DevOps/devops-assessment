@@ -14,7 +14,9 @@ Proyecto de evaluación del módulo de DevOps del Máster en Inteligencia Artifi
 ## Qué es
 
 API REST en FastAPI para gestionar una lista de tareas.
-- Las tareas se guardan mediante SQLAlchemy en una base de datos SQLite, que se crea automáticamente al arrancar la API por primera vez: `tasks.db` en local y `/srv/data/tasks.db` en Docker.
+- Las tareas se guardan mediante SQLAlchemy en la base de datos que indica `DB_URL`. La tabla se crea automáticamente al arrancar la API por primera vez:
+   - En local, SQLite: `tasks.db`, o `/srv/data/tasks.db` en Docker.
+   - En Azure, PostgreSQL con [Aiven](https://aiven.io/docs/products/postgresql/get-started).
 - CI/CD en GitHub Actions:
    - Tests → imagen en Docker Hub.
    - Despliegue en Azure Container Apps.
@@ -124,7 +126,7 @@ Respuesta (`201`):
   "deadline": "2026-12-31",
   "id": 1,
   "done": false,
-  "creation_date": "2026-12-29T14:15:36.054735"
+  "creation_date": "2026-12-29T14:15:36.054735Z"
 }
 ```
 
@@ -191,7 +193,7 @@ docker build -t tasks-api .
 docker run -p 8000:8000 --env-file .env -v tasks-data:/srv/data tasks-api
 ```
 
-`docker volume rm tasks-data` elimina el volumen y, con él, todas las tareas. En Azure, en cambio, la base de datos no perdura (ver [Azure](#azure)).
+`docker volume rm tasks-data` elimina el volumen y, con él, todas las tareas. En Azure, las tareas se guardan en Aiven (ver [Azure](#azure)).
 
 
 ## *Pipelines*
@@ -234,6 +236,7 @@ Los secretos se encuentran en **Settings → Secrets and variables → Actions**
 | `DOCKERHUB_TOKEN` | *Access token* de Docker Hub con permiso de escritura (Docker Hub → Account Settings → Personal access tokens). `deploy.yml` lo guarda en la Container App para descargar la imagen | `build.yml`, `deploy.yml` |
 | `AZURE_CREDENTIALS` | JSON del *service principal* (ver [Azure](#azure)) | `deploy.yml`, `destroy.yml` |
 | `AUTH_PASSWORD` | Contraseña de la API. Se guarda como secreto de la Container App. Usar una distinta de la de desarrollo | `deploy.yml` |
+| `DB_URL` | URI de conexión de Aiven for PostgreSQL, tal como aparece en su consola. Se guarda como secreto de la Container App | `deploy.yml` |
 
 ### Variables
 
@@ -257,6 +260,7 @@ gh secret set DOCKERHUB_USERNAME
 gh secret set DOCKERHUB_TOKEN
 gh secret set AZURE_CREDENTIALS < credenciales.json
 gh secret set AUTH_PASSWORD
+gh secret set DB_URL
 gh variable set AZURE_CONTAINER_APP --body "ca-devops-grupo-4"
 gh variable set AZURE_RESOURCE_GROUP --body "<resource-group>"
 ```
@@ -284,4 +288,9 @@ az login --service-principal --username <client-id> --password <client-secret> -
 az containerapp list --query "[?name=='ca-devops-grupo-4'].resourceGroup" -o tsv
 ```
 
-> ⚠️ En Azure no hay volumen. El almacenamiento del contenedor es efímero y `deploy.yml` crea una revisión nueva en cada ejecución, así que cada despliegue vacía la base de datos, igual que `destroy.yml` con `desactivar`. La persistencia externa queda pendiente (ver [PROBLEMAS.md](PROBLEMAS.md)).
+> 💡 El almacenamiento del contenedor es efímero, así que las tareas se guardan fuera de Azure, en una base de datos PostgreSQL de Aiven, donde se conservan tras cada despliegue y tras `destroy.yml` (ver [PROBLEMAS.md](PROBLEMAS.md)).
+
+> ⚠️ El servicio de Aiven usa el plan gratuito, que tiene limitaciones ([Aiven, PostgreSQL free tier](https://aiven.io/docs/products/postgresql/concepts/pg-free-tier)):
+> - Aiven puede apagarlo si no se usa, tras enviar un aviso. Mientras esté apagado, la API no puede arrancar y, si ya estaba en marcha, las rutas de `/tasks` fallan. Se puede volver a encender en cualquier momento desde su consola.
+> - Aiven puede cambiar el proveedor, la región o la configuración en cualquier momento.
+> - No incluye soporte ni garantía de disponibilidad (SLA), y está limitado a 1 GB de disco y 20 conexiones.
